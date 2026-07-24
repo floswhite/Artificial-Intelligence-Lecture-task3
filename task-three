@@ -1,0 +1,412 @@
+"""
+News Trading System - Bitcoin (English Version)
+No Chinese characters in this code to avoid matplotlib font issues.
+"""
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from datetime import datetime, timedelta
+import warnings
+warnings.filterwarnings('ignore')
+
+# ==================== 1. Download Price Data ====================
+def download_price_data(symbol='BTC-USD', period='1y'):
+    """
+    Download asset price history data
+    """
+    print(f"📊 Downloading {symbol} price data...")
+    
+    try:
+        import yfinance as yf
+        ticker = yf.Ticker(symbol)
+        df = ticker.history(period=period)
+        
+        if df.empty:
+            print("❌ Download failed, generating mock data...")
+            return generate_mock_data()
+            
+        print(f"✅ Data downloaded, {len(df)} days")
+        return df
+        
+    except ImportError:
+        print("❌ yfinance not installed, using mock data...")
+        print("💡 Install with: pip install yfinance")
+        return generate_mock_data()
+    except Exception as e:
+        print(f"❌ Error: {e}, using mock data...")
+        return generate_mock_data()
+
+# ==================== 2. Mock Data (Fallback) ====================
+def generate_mock_data():
+    """Generate mock price data when network is unavailable"""
+    print("📊 Generating mock price data...")
+    
+    np.random.seed(42)
+    dates = pd.date_range(end=datetime.now(), periods=365)
+    
+    # Generate more realistic price movements
+    returns = np.random.randn(365) * 0.02  # 2% daily volatility
+    prices = 10000 * np.exp(np.cumsum(returns))
+    prices = np.maximum(prices, 1000)
+    
+    df = pd.DataFrame({
+        'Open': prices * (1 + np.random.randn(365) * 0.005),
+        'High': prices * (1 + abs(np.random.randn(365)) * 0.01),
+        'Low': prices * (1 - abs(np.random.randn(365)) * 0.01),
+        'Close': prices,
+        'Volume': np.random.randint(100, 1000, 365)
+    }, index=dates)
+    
+    print(f"✅ Mock data generated, {len(df)} days")
+    return df
+
+# ==================== 3. Generate News ====================
+def generate_news_data(days=365):
+    """
+    Generate mock news data with sentiment signals
+    """
+    print("📰 Generating news data...")
+    
+    headlines = [
+        "Bitcoin surges to new all-time high as institutional adoption grows",
+        "Crypto market crashes amid regulatory concerns",
+        "Bitcoin ETF approved, price jumps 10%",
+        "Major bank announces Bitcoin custody services",
+        "Elon Musk tweets about Dogecoin, Bitcoin follows",
+        "Bitcoin mining difficulty reaches new record",
+        "Federal Reserve rate decision impacts crypto markets",
+        "Bitcoin adoption in emerging markets accelerates",
+        "Security breach at major exchange causes panic",
+        "Bitcoin halving expected to boost price",
+        "Institutional investors increase Bitcoin holdings",
+        "Regulatory clarity improves in key markets",
+        "Bitcoin reaches $100,000 milestone",
+        "Crypto winter: Bitcoin drops 50% from peak",
+        "New blockchain technology promises scalability",
+        "Government announces new crypto regulations",
+        "Major retailer starts accepting Bitcoin payments",
+        "Bitcoin network hash rate hits all-time high",
+        "Wall Street firm launches Bitcoin trading desk",
+        "Central bank announces digital currency pilot",
+        "Bitcoin adoption reaches new milestone in developing countries",
+        "Major hedge fund announces significant Bitcoin investment",
+        "Bitcoin volatility reaches 3-month low",
+        "Crypto exchange reports record trading volume",
+        "Bitcoin's market dominance increases to 60%",
+        "New study shows Bitcoin's environmental impact declining",
+        "Bitcoin payment network processes 1M transactions daily",
+        "Global economic uncertainty drives Bitcoin demand",
+        "Bitcoin whales accumulate $1B in BTC",
+        "Lightning Network capacity reaches new high"
+    ]
+    
+    np.random.seed(42)
+    dates = pd.date_range(end=datetime.now(), periods=min(days, len(headlines)))
+    
+    # Generate more realistic trading signals with sentiment
+    sentiments = np.random.choice(['POSITIVE', 'NEUTRAL', 'NEGATIVE'], len(headlines), p=[0.4, 0.3, 0.3])
+    signals = []
+    for sentiment in sentiments:
+        if sentiment == 'POSITIVE':
+            signals.append(np.random.choice(['BUY', 'HOLD'], p=[0.7, 0.3]))
+        elif sentiment == 'NEGATIVE':
+            signals.append(np.random.choice(['SELL', 'HOLD'], p=[0.7, 0.3]))
+        else:
+            signals.append('HOLD')
+    
+    news_df = pd.DataFrame({
+        'date': dates,
+        'headline': headlines[:len(dates)],
+        'sentiment': sentiments[:len(dates)],
+        'trading_signal': signals[:len(dates)],
+        'confidence': np.random.uniform(0.5, 0.95, len(dates)),
+        'impact_score': np.random.uniform(0, 1, len(dates))
+    })
+    
+    print(f"✅ Generated {len(news_df)} news items")
+    return news_df
+
+# ==================== 4. Simulate Trading ====================
+def simulate_trading(price_df, news_df, initial_capital=10000, risk_factor=0.3):
+    """
+    Simulate trading based on news sentiment
+    """
+    print("💹 Starting trading simulation...")
+    
+    price_df = price_df.copy()
+    price_df['date'] = price_df.index.date
+    news_df['date'] = pd.to_datetime(news_df['date']).dt.date
+    
+    capital = initial_capital
+    position = 0  # Bitcoin holdings
+    trades = []
+    daily_values = []
+    
+    for idx, row in price_df.iterrows():
+        date = row['date']
+        price = row['Close']
+        
+        # Get news signals for this day
+        day_news = news_df[news_df['date'] == date]
+        
+        if not day_news.empty:
+            for _, news in day_news.iterrows():
+                signal = news['trading_signal']
+                confidence = news['confidence']
+                impact = news['impact_score']
+                
+                # Adjust risk based on confidence and impact
+                adjusted_risk = risk_factor * confidence * impact
+                
+                # Only trade with reasonable confidence
+                if confidence > 0.6 and impact > 0.4:
+                    if signal == 'BUY' and capital > 0:
+                        # Buy: invest adjusted percentage of capital
+                        amount = capital * min(adjusted_risk, 0.5)  # Max 50% per trade
+                        position += amount / price
+                        capital -= amount
+                        trades.append({
+                            'date': date,
+                            'action': 'BUY',
+                            'price': price,
+                            'amount': amount,
+                            'confidence': confidence
+                        })
+                        
+                    elif signal == 'SELL' and position > 0:
+                        # Sell: close percentage of position
+                        sell_percent = min(adjusted_risk, 0.5)
+                        sell_amount = position * sell_percent
+                        capital += sell_amount * price
+                        position -= sell_amount
+                        trades.append({
+                            'date': date,
+                            'action': 'SELL',
+                            'price': price,
+                            'amount': sell_amount * price,
+                            'confidence': confidence
+                        })
+        
+        # Record daily portfolio value
+        daily_values.append({
+            'date': date,
+            'capital': capital + position * price,
+            'position': position,
+            'price': price
+        })
+    
+    # Close all positions at the end
+    final_price = price_df.iloc[-1]['Close']
+    if position > 0:
+        capital += position * final_price
+        position = 0
+    
+    final_capital = capital
+    total_return = (final_capital - initial_capital) / initial_capital * 100
+    
+    # Calculate Buy & Hold return
+    first_price = price_df.iloc[0]['Close']
+    last_price = price_df.iloc[-1]['Close']
+    bh_return = (last_price - first_price) / first_price * 100
+    
+    # Calculate Sharpe ratio (simplified)
+    daily_df = pd.DataFrame(daily_values)
+    daily_returns = daily_df['capital'].pct_change().dropna()
+    sharpe_ratio = np.sqrt(252) * daily_returns.mean() / daily_returns.std() if len(daily_returns) > 0 and daily_returns.std() > 0 else 0
+    
+    trades_df = pd.DataFrame(trades)
+    
+    print(f"✅ Trading simulation complete")
+    print(f"   Initial capital: ${initial_capital:,.2f}")
+    print(f"   Final capital: ${final_capital:,.2f}")
+    print(f"   Strategy return: {total_return:.2f}%")
+    print(f"   Buy & Hold return: {bh_return:.2f}%")
+    print(f"   Sharpe Ratio: {sharpe_ratio:.2f}")
+    
+    return {
+        'final_capital': final_capital,
+        'total_return': total_return,
+        'bh_return': bh_return,
+        'sharpe_ratio': sharpe_ratio,
+        'trades': trades_df,
+        'daily_values': daily_df,
+        'outperform': total_return > bh_return
+    }
+
+# ==================== 5. Visualize Results ====================
+def plot_results(price_df, results):
+    """
+    Plot trading results
+    """
+    fig, axes = plt.subplots(2, 2, figsize=(15, 10))
+    
+    # 1. Price History with Trends
+    ax1 = axes[0, 0]
+    ax1.plot(price_df.index, price_df['Close'], label='Price', color='blue', alpha=0.7, linewidth=1.5)
+    
+    # Add moving averages
+    ma50 = price_df['Close'].rolling(window=50).mean()
+    ma200 = price_df['Close'].rolling(window=200).mean()
+    ax1.plot(price_df.index, ma50, label='MA 50', color='orange', alpha=0.5, linewidth=1)
+    ax1.plot(price_df.index, ma200, label='MA 200', color='red', alpha=0.5, linewidth=1)
+    
+    ax1.set_title('Price History with Moving Averages', fontsize=12)
+    ax1.set_xlabel('Date')
+    ax1.set_ylabel('Price ($)')
+    ax1.legend()
+    ax1.grid(True, alpha=0.3)
+    
+    # 2. Trading Signals
+    ax2 = axes[0, 1]
+    if not results['trades'].empty:
+        buy_signals = results['trades'][results['trades']['action'] == 'BUY']
+        sell_signals = results['trades'][results['trades']['action'] == 'SELL']
+        
+        ax2.scatter(buy_signals['date'], buy_signals['price'], 
+                   color='green', marker='^', s=120, label='BUY', alpha=0.8, edgecolors='darkgreen', linewidth=1)
+        ax2.scatter(sell_signals['date'], sell_signals['price'], 
+                   color='red', marker='v', s=120, label='SELL', alpha=0.8, edgecolors='darkred', linewidth=1)
+        ax2.plot(price_df.index, price_df['Close'], color='blue', alpha=0.5, linewidth=1)
+    
+    ax2.set_title('Trading Signals', fontsize=12)
+    ax2.set_xlabel('Date')
+    ax2.set_ylabel('Price ($)')
+    ax2.legend()
+    ax2.grid(True, alpha=0.3)
+    
+    # 3. Portfolio Value Comparison
+    ax3 = axes[1, 0]
+    if not results['daily_values'].empty:
+        ax3.plot(results['daily_values']['date'], 
+                results['daily_values']['capital'], 
+                label='Strategy', color='green', linewidth=2, alpha=0.8)
+        
+        # Buy & Hold
+        initial_price = price_df.iloc[0]['Close']
+        bh_values = price_df['Close'] / initial_price * 10000
+        ax3.plot(price_df.index, bh_values, 
+                label='Buy & Hold', color='orange', linestyle='--', linewidth=2, alpha=0.8)
+        
+        # Fill between for visual comparison
+        ax3.fill_between(price_df.index, 
+                        results['daily_values']['capital'].values, 
+                        bh_values.values,
+                        alpha=0.1, color='gray')
+    
+    ax3.set_title('Portfolio Value Comparison', fontsize=12)
+    ax3.set_xlabel('Date')
+    ax3.set_ylabel('Portfolio Value ($)')
+    ax3.legend()
+    ax3.grid(True, alpha=0.3)
+    
+    # 4. Performance Summary
+    ax4 = axes[1, 1]
+    ax4.axis('off')
+    
+    # Calculate additional metrics
+    num_trades = len(results['trades'])
+    buy_trades = len(results['trades'][results['trades']['action'] == 'BUY']) if num_trades > 0 else 0
+    sell_trades = len(results['trades'][results['trades']['action'] == 'SELL']) if num_trades > 0 else 0
+    
+    summary_text = f"""
+    ===== TRADING PERFORMANCE =====
+    
+    Initial Capital:     $10,000.00
+    Final Capital:       ${results['final_capital']:,.2f}
+    
+    Strategy Return:     {results['total_return']:+.2f}%
+    Buy & Hold Return:   {results['bh_return']:+.2f}%
+    Outperform:          {'YES' if results['outperform'] else 'NO'}
+    
+    Sharpe Ratio:        {results['sharpe_ratio']:.2f}
+    
+    Total Trades:        {num_trades}
+    Buy Trades:          {buy_trades}
+    Sell Trades:         {sell_trades}
+    Trade Frequency:     {num_trades/365:.2f}/day
+    """
+    
+    ax4.text(0.1, 0.5, summary_text, fontsize=10, 
+             verticalalignment='center', fontfamily='monospace',
+             bbox=dict(boxstyle='round', facecolor='lightblue', alpha=0.5))
+    
+    plt.tight_layout()
+    plt.show()
+
+# ==================== 6. Print Summary ====================
+def print_summary(results):
+    """
+    Print trading summary
+    """
+    print("\n" + "="*70)
+    print("📊 TRADING PERFORMANCE SUMMARY")
+    print("="*70)
+    print(f"Strategy Return:        {results['total_return']:+.2f}%")
+    print(f"Buy & Hold Return:     {results['bh_return']:+.2f}%")
+    print(f"Outperformance:        {'YES' if results['outperform'] else 'NO'}")
+    print(f"Sharpe Ratio:          {results['sharpe_ratio']:.2f}")
+    
+    if not results['trades'].empty:
+        print(f"Total Trades:          {len(results['trades'])}")
+        print(f"Buy Trades:            {len(results['trades'][results['trades']['action'] == 'BUY'])}")
+        print(f"Sell Trades:           {len(results['trades'][results['trades']['action'] == 'SELL'])}")
+    
+    print("="*70)
+
+# ==================== 7. Export Results ====================
+def export_results(results, filename='trading_results.csv'):
+    """
+    Export trading results to CSV
+    """
+    try:
+        if not results['trades'].empty:
+            results['trades'].to_csv(filename, index=False)
+            print(f"✅ Results exported to {filename}")
+        else:
+            print("⚠️ No trades to export")
+    except Exception as e:
+        print(f"❌ Export failed: {e}")
+
+# ==================== 8. Main Program ====================
+def main():
+    print("="*60)
+    print("🐍 NEWS TRADING SYSTEM - BITCOIN")
+    print("="*60)
+    print(f"Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print("="*60)
+    
+    # 1. Download price data
+    price_df = download_price_data('BTC-USD', '1y')
+    
+    if price_df.empty:
+        print("❌ Cannot get price data, exiting...")
+        return
+    
+    # 2. Get news data
+    news_df = generate_news_data(days=min(365, len(price_df)))
+    
+    # 3. Simulate trading with different risk factors
+    print("\n" + "="*60)
+    print("Running trading simulation...")
+    print("="*60)
+    
+    results = simulate_trading(price_df, news_df, risk_factor=0.3)
+    
+    # 4. Plot results
+    print("\n📈 Generating visualizations...")
+    plot_results(price_df, results)
+    
+    # 5. Print summary
+    print_summary(results)
+    
+    # 6. Export results
+    export_results(results)
+    
+    print("\n✅ Trading system execution complete!")
+    print("="*60)
+    
+    return results
+
+if __name__ == "__main__":
+    results = main()
